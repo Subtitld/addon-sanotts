@@ -1,0 +1,266 @@
+name: Release
+
+# Copyright (C) 2026 Subtitld contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds per-platform bundles, assembles the GPL licence tree, publishes the
+# Corresponding Source alongside the binaries, and refuses to ship if any of
+# that is missing.
+#
+# Windows is deliberately ABSENT from the matrix. sanoTTS builds its espeak
+# data directory with symlinks, which Windows refuses without Developer Mode;
+# it swallows the error and espeak-ng then dies via C exit() with no Python
+# traceback at all. The add-on patches that (real copies instead of symlinks),
+# but the fix has never run on a real Windows machine. Add `windows-2022` here
+# and `"windows"` to manifest.json's `platforms` only once the full synthesis
+# suite passes there — see tests/test_addon.py::test_windows_is_not_advertised.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev]' --no-deps
+          pip install pytest numpy
+      - name: Offline suite
+        run: pytest -q
+
+  build:
+    name: Build ${{ matrix.platform_label }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform_label: linux-x86_64
+          - os: macos-14
+            platform_label: macos-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install the vendored sanoTTS wheel + deps
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          # sanoTTS 0.7.0 is not on PyPI (newest there is 0.5.0, 9 voices/3
+          # languages). We install the wheel vendored in this repo, built from
+          # pinned commit d2fffbd — see vendor/wheels/README.md.
+          wheel=$(ls vendor/wheels/sanotts-*.whl)
+          echo "installing $wheel"
+          python -c "
+          import hashlib, pathlib, sys
+          p = pathlib.Path('$wheel')
+          digest = hashlib.sha256(p.read_bytes()).hexdigest()
+          expected = dict(
+              line.split()[::-1] for line in
+              pathlib.Path('vendor/wheels/SHA256SUMS').read_text().strip().splitlines()
+          )
+          want = expected.get(p.name)
+          if want != digest:
+              sys.exit(f'FATAL: {p.name} sha256 {digest} != recorded {want}')
+          print('vendored wheel digest OK')
+          "
+          pip install "$wheel"
+          pip install 'numpy>=1.24' 'phonemizer-fork>=3.3,<4' 'espeakng-loader>=0.2,<1'
+          pip install pyinstaller
+
+      - name: Assert the multilingual build is what we think it is
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sys
+          from importlib.metadata import version
+          import sanotts
+          # sanotts.__version__ is hardcoded "0.5.0" upstream even at 0.7.0 —
+          # never gate on it.
+          installed = version('sanotts')
+          print('sanotts dist version:', installed)
+          if not installed.startswith('0.7'):
+              sys.exit(f'FATAL: expected 0.7.x, got {installed}')
+          from pathlib import Path
+          reg = json.loads((Path(sanotts.__file__).parent / 'tables' / 'voices.json').read_text())
+          n = len(reg['voices'])
+          langs = {v['language'] for v in reg['voices'].values()}
+          print(f'registry: {n} voices, {len(langs)} languages')
+          if n != 28 or len(langs) != 14:
+              sys.exit(f'FATAL: expected 28 voices/14 languages, got {n}/{len(langs)}')
+          PY
+          # The manifest must match the registry exactly.
+          python tools/regen_voices.py --check
+
+      - name: Verify espeak provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          import espeakng_loader
+          lib = Path(espeakng_loader.get_library_path())
+          data = Path(espeakng_loader.get_data_path())
+          print('library:', lib, lib.exists())
+          print('data   :', data, data.is_dir())
+          if not lib.exists() or not data.is_dir():
+              sys.exit('FATAL: espeakng_loader did not provide its library/data')
+          PY
+
+      - name: Build bundle
+        run: pyinstaller pyinstaller.spec --noconfirm
+
+      - name: Assemble third-party licences
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Fails the build when a required licence is missing. espeakng-loader
+          # ships NO licence text while redistributing GPL-3.0 espeak-ng
+          # binaries, so without this step every zip we publish would violate
+          # GPL sections 4 and 5 on day one.
+          python tools/fetch_third_party_licenses.py --out release-staging/THIRD_PARTY_LICENSES
+
+      - name: Stage archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python -c "import json; print(json.load(open('manifest.json'))['version'])")
+          mkdir -p release-staging/bin
+          cp -r dist/sanotts-addon/. release-staging/bin/
+          cp manifest.json LICENSE README.md release-staging/
+          archive="sanotts-${version}-${{ matrix.platform_label }}.zip"
+          ( cd release-staging && python -c "import shutil,sys; shutil.make_archive(sys.argv[1],'zip','.')" "../${archive%.zip}" )
+          ls -lah "$archive"
+          echo "ARCHIVE_NAME=$archive" >> "$GITHUB_ENV"
+
+      - name: Prove the frozen binary actually synthesizes
+        shell: bash
+        env:
+          SANOTTS_TEST_SYNTHESIS: '1'
+          SANOTTS_TEST_BINARY: release-staging/bin/sanotts-addon
+        run: |
+          set -euo pipefail
+          # A hello-only smoke test is worthless here. Missing espeak data
+          # leaves English working while all ten espeak languages fail, so the
+          # suite MUST include a non-English voice. It does (`de`).
+          pip install pytest
+          pytest -q tests/test_addon.py -k real_synthesis -v
+
+      - name: Assert compliance files are in the zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, sys, zipfile
+          name = os.environ['ARCHIVE_NAME']
+          names = set(zipfile.ZipFile(name).namelist())
+          required = [
+              'manifest.json', 'LICENSE', 'README.md',
+              'THIRD_PARTY_LICENSES/README.md',
+              'THIRD_PARTY_LICENSES/espeak-ng-1.52.0/COPYING',
+              'THIRD_PARTY_LICENSES/sanotts-0.7.0/LICENSE.MIT',
+          ]
+          missing = [r for r in required if r not in names]
+          if missing:
+              sys.exit('FATAL: missing from archive: ' + ', '.join(missing))
+          print(f'{name}: {len(names)} entries, all required files present')
+          PY
+
+      - name: Checksum
+        shell: bash
+        run: |
+          python -c "import hashlib,os;p=os.environ['ARCHIVE_NAME'];print(hashlib.sha256(open(p,'rb').read()).hexdigest())" > "${ARCHIVE_NAME}.sha256"
+          cat "${ARCHIVE_NAME}.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform_label }}
+          path: |
+            ${{ env.ARCHIVE_NAME }}
+            ${{ env.ARCHIVE_NAME }}.sha256
+          if-no-files-found: error
+
+  source:
+    name: Corresponding Source (GPL §6d)
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build source tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python -c "import json; print(json.load(open('manifest.json'))['version'])")
+          out="sanotts-addon-${version}-corresponding-source.tar.gz"
+          python tools/build_source_tarball.py --out "$out"
+          python -c "import hashlib,sys;p=sys.argv[1];print(hashlib.sha256(open(p,'rb').read()).hexdigest())" "$out" > "$out.sha256"
+          ls -lah "$out"
+          echo "SOURCE_NAME=$out" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corresponding-source
+          path: |
+            ${{ env.SOURCE_NAME }}
+            ${{ env.SOURCE_NAME }}.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [build, source]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefacts
+      - name: Flatten
+        shell: bash
+        run: |
+          mkdir -p release-files
+          find artefacts -type f \( -name 'sanotts-*' \) -print -exec cp {} release-files/ \;
+          ls -lah release-files
+          # GPL §6(d): the Corresponding Source must be available from the same
+          # place as the binaries. If it is not here, do not publish.
+          ls release-files/*corresponding-source.tar.gz >/dev/null
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          body: |
+            ## Source for the GPL components
+
+            This add-on is distributed under the GNU General Public License v3.0
+            or later. Complete Corresponding Source for the GPL-licensed parts
+            (espeak-ng, phonemizer-fork) is attached to this release as
+            `*-corresponding-source.tar.gz`, at no charge, per GPL-3.0 section 6(d).
+
+            Each binary archive also contains a `THIRD_PARTY_LICENSES/` directory
+            with the full licence texts and the exact upstream revisions used.

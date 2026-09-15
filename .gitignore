@@ -1,0 +1,11 @@
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+THIRD_PARTY_LICENSES/
+release-staging/
+.DS_Store

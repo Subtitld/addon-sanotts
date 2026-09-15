@@ -1,0 +1,306 @@
+{
+  "manifest_version": 1,
+  "id": "sanotts",
+  "version": "0.1.0",
+  "display_name": "sanoTTS (ultra-light offline)",
+  "summary": "Offline neural text-to-speech at 294k-2.3M parameters. Pure numpy inference — no torch, no onnxruntime. Voices download on first use at 0.3-9 MB each; synthesis is sub-second on CPU.",
+  "author": "Subtitld",
+  "homepage": "https://github.com/Subtitld/addon-sanotts",
+  "license": "GPL-3.0-or-later",
+  "executable": "bin/sanotts-addon",
+  "protocol": 1,
+  "startup_timeout_sec": 30,
+  "platforms": [
+    "linux",
+    "macos"
+  ],
+  "tasks": [
+    "tts.synthesize"
+  ],
+  "languages": [
+    "ar-jo",
+    "cs-cz",
+    "de-de",
+    "en-us",
+    "es-es",
+    "fr-fr",
+    "id-id",
+    "it-it",
+    "pt-br",
+    "ro-ro",
+    "ru-ru",
+    "tr-tr",
+    "vi-vn",
+    "zh-cn"
+  ],
+  "voices": [
+    {
+      "id": "amy",
+      "language": "en-us",
+      "display_name": "Amy (English (US), balanced)",
+      "sample_rate": 22050,
+      "espeak_free": true
+    },
+    {
+      "id": "amy-1p1m",
+      "language": "en-us",
+      "display_name": "Amy 1P1M (English (US), smallest)",
+      "sample_rate": 22050,
+      "espeak_free": true
+    },
+    {
+      "id": "amy-1p8m",
+      "language": "en-us",
+      "display_name": "Amy 1P8M (English (US), highest quality)",
+      "sample_rate": 22050,
+      "espeak_free": true
+    },
+    {
+      "id": "ar",
+      "language": "ar-jo",
+      "display_name": "Arabic",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "cs",
+      "language": "cs-cz",
+      "display_name": "Czech",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "cs-tiny",
+      "language": "cs-cz",
+      "display_name": "Czech (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "de",
+      "language": "de-de",
+      "display_name": "German",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "de-tiny",
+      "language": "de-de",
+      "display_name": "German (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "es",
+      "language": "es-es",
+      "display_name": "Spanish",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "es-tiny",
+      "language": "es-es",
+      "display_name": "Spanish (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "fr",
+      "language": "fr-fr",
+      "display_name": "French",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "heart",
+      "language": "en-us",
+      "display_name": "Heart (English (US), most natural)",
+      "sample_rate": 24000,
+      "espeak_free": true
+    },
+    {
+      "id": "heart-nano",
+      "language": "en-us",
+      "display_name": "Heart Nano (English (US), fastest, 294k params)",
+      "sample_rate": 24000,
+      "espeak_free": true
+    },
+    {
+      "id": "hfc",
+      "language": "en-us",
+      "display_name": "Hfc (English (US), alternative timbre)",
+      "sample_rate": 22050,
+      "espeak_free": true
+    },
+    {
+      "id": "id",
+      "language": "id-id",
+      "display_name": "Indonesian",
+      "sample_rate": 22050,
+      "espeak_free": true
+    },
+    {
+      "id": "it",
+      "language": "it-it",
+      "display_name": "Italian",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "it-tiny",
+      "language": "it-it",
+      "display_name": "Italian (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "kristin",
+      "language": "en-us",
+      "display_name": "Kristin (English (US), alternative timbre)",
+      "sample_rate": 22050,
+      "espeak_free": true
+    },
+    {
+      "id": "pt",
+      "language": "pt-br",
+      "display_name": "Portuguese (BR)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "pt-tiny",
+      "language": "pt-br",
+      "display_name": "Portuguese (BR) (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "ro",
+      "language": "ro-ro",
+      "display_name": "Romanian",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "ro-tiny",
+      "language": "ro-ro",
+      "display_name": "Romanian (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "ru",
+      "language": "ru-ru",
+      "display_name": "Russian",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "ru-tiny",
+      "language": "ru-ru",
+      "display_name": "Russian (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "tr",
+      "language": "tr-tr",
+      "display_name": "Turkish",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "tr-tiny",
+      "language": "tr-tr",
+      "display_name": "Turkish (compact)",
+      "sample_rate": 22050,
+      "espeak_free": false
+    },
+    {
+      "id": "vi",
+      "language": "vi-vn",
+      "display_name": "Vietnamese",
+      "sample_rate": 22050,
+      "espeak_free": true
+    },
+    {
+      "id": "zh",
+      "language": "zh-cn",
+      "display_name": "Chinese",
+      "sample_rate": 22050,
+      "espeak_free": true
+    }
+  ],
+  "voice_clone": false,
+  "gpu": "none",
+  "disk_required_mb": 260,
+  "ram_required_mb": 512,
+  "config_schema": {
+    "fields": [
+      {
+        "key": "speed",
+        "type": "select",
+        "label": "Speaking rate",
+        "default": "1.0",
+        "options": [
+          {
+            "value": "0.8",
+            "label": "0.8× (slower)"
+          },
+          {
+            "value": "0.9",
+            "label": "0.9×"
+          },
+          {
+            "value": "1.0",
+            "label": "1.0× (normal)"
+          },
+          {
+            "value": "1.1",
+            "label": "1.1×"
+          },
+          {
+            "value": "1.2",
+            "label": "1.2× (faster)"
+          }
+        ],
+        "help": "Applied at synthesis time by stretching phoneme durations, which sounds better than resampling afterwards."
+      },
+      {
+        "key": "threads",
+        "type": "int",
+        "label": "CPU threads",
+        "default": 2,
+        "help": "Threads numpy/OpenBLAS may use. The default of 2 keeps synthesis from saturating every core while you are editing."
+      },
+      {
+        "key": "voice_source",
+        "type": "select",
+        "label": "Download voices from",
+        "default": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Automatic"
+          },
+          {
+            "value": "hf",
+            "label": "Hugging Face"
+          },
+          {
+            "value": "github",
+            "label": "GitHub releases"
+          }
+        ],
+        "help": "Where voice packs are fetched from on first use. Pin one if the other is blocked on your network."
+      },
+      {
+        "key": "voice_dir",
+        "type": "file",
+        "label": "Local voice directory",
+        "default": "",
+        "help": "Optional. Point at an already-extracted voice pack to synthesize with no network access at all."
+      }
+    ]
+  }
+}

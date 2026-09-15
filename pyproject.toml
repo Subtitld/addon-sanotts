@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "subtitld-addon-sanotts"
+version = "0.1.0"
+description = "Subtitld add-on: ultra-light offline TTS via sanoTTS"
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "Subtitld", email = "jbopen@gmail.com" }]
+requires-python = ">=3.10"
+
+# sanotts 0.7.0 is NOT on PyPI — the newest release there is 0.5.0, which has
+# only 9 voices in 3 languages. The 28-voice/14-language build exists only in
+# the upstream git repo, so we vendor a wheel built from a pinned commit
+# (see vendor/wheels/ and tools/build_vendor_wheel.py).
+#
+# phonemizer-fork and espeakng-loader are declared explicitly rather than via
+# `sanotts[espeak]`: that extra is declared upstream as an empty list, so
+# installing it does literally nothing, despite sanoTTS's own error messages
+# telling users to run it.
+dependencies = [
+    "numpy>=1.24",
+    "phonemizer-fork>=3.3,<4",
+    "espeakng-loader>=0.2,<1",
+]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.0"]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+sanotts-addon = "sanotts_addon.__main__:main"
+
+[tool.setuptools]
+packages = ["sanotts_addon"]
