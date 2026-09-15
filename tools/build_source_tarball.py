@@ -34,6 +34,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ESPEAK_NG_COMMIT = '4870adfa25b1a32b4361592f1be8a40337c58d6c'
 ESPEAK_NG_VERSION = '1.52.0'
 ESPEAKNG_LOADER_VERSION = '0.2.4'
+# espeakng-loader publishes WHEELS ONLY — there is no sdist on PyPI. That
+# matters for compliance rather than being a mere inconvenience: its build.sh
+# and hatch_build.py are the scripts that control compilation of the
+# libespeak-ng we redistribute, so GPL-3.0's definition of Corresponding
+# Source covers them. Take them from git instead. This commit is literally
+# tagged "bump version to 0.2.4" upstream.
+ESPEAKNG_LOADER_COMMIT = '146599e29be31bf17d99f0bcb7dbb2f92aef3d95'
 PHONEMIZER_FORK_VERSION = '3.3.2'
 SANOTTS_COMMIT = 'd2fffbd0890af9ff7bb021f2ccda3b3f2560028a'
 
@@ -50,9 +57,17 @@ def _run(args: list[str], cwd: Path | None = None) -> None:
     subprocess.run(args, cwd=cwd, check=True, capture_output=True)
 
 
-def _git_archive(url: str, commit: str, dest: Path, name: str) -> None:
+def _git_archive(url: str, commit: str, dest: Path, name: str,
+                 subdir: str | None = None) -> None:
     """Clone at an exact commit and archive it. Asserts the SHA actually landed —
-    a silent fallback to a branch tip would make the 'source' not correspond."""
+    a silent fallback to a branch tip would make the 'source' not correspond.
+
+    `subdir` archives only that subtree. Used for sanoTTS, whose repository also
+    holds research tooling, a browser demo and MCU ports that we neither build
+    nor distribute; `pypkg/` alone is the complete source of the wheel we ship,
+    so including the rest would add ~145 MB to every release while making the
+    archive LESS precise about what corresponds to the binary.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / name
         print(f'  cloning {url} @ {commit[:12]}', file=sys.stderr)
@@ -62,8 +77,9 @@ def _git_archive(url: str, commit: str, dest: Path, name: str) -> None:
                               capture_output=True, text=True, check=True).stdout.strip()
         if head != commit:
             raise SystemExit(f'FATAL: {name} HEAD is {head}, expected {commit}')
+        tree = f'HEAD:{subdir}' if subdir else 'HEAD'
         _run(['git', 'archive', '--format=tar', f'--prefix={name}/',
-              '-o', str(dest / f'{name}.tar'), 'HEAD'], cwd=work)
+              '-o', str(dest / f'{name}.tar'), tree], cwd=work)
         # Recompress so the payload stays one file per component.
         tar_path = dest / f'{name}.tar'
         with tarfile.open(tar_path) as src, \
@@ -80,7 +96,10 @@ def _fetch_sdist(package: str, version: str, dest: Path) -> None:
         meta = json.load(resp)
     sdists = [u for u in meta['urls'] if u['packagetype'] == 'sdist']
     if not sdists:
-        raise SystemExit(f'FATAL: no sdist for {package} {version}')
+        raise SystemExit(
+            f'FATAL: {package} {version} publishes no sdist on PyPI. If its '
+            f'source is needed for GPL compliance, fetch it from git instead '
+            f'(see ESPEAKNG_LOADER_COMMIT for the pattern).')
     entry = sdists[0]
     print(f"  fetching {entry['filename']}", file=sys.stderr)
     with urllib.request.urlopen(entry['url'], timeout=300) as resp:
@@ -100,9 +119,12 @@ def main(argv: list[str] | None = None) -> int:
         _git_archive('https://github.com/espeak-ng/espeak-ng',
                      ESPEAK_NG_COMMIT, staging, f'espeak-ng-{ESPEAK_NG_VERSION}')
         _fetch_sdist('phonemizer-fork', PHONEMIZER_FORK_VERSION, staging)
-        _fetch_sdist('espeakng-loader', ESPEAKNG_LOADER_VERSION, staging)
+        _git_archive('https://github.com/thewh1teagle/espeakng-loader',
+                     ESPEAKNG_LOADER_COMMIT, staging,
+                     f'espeakng-loader-{ESPEAKNG_LOADER_VERSION}')
         _git_archive('https://github.com/Ampixa/sanoTTS',
-                     SANOTTS_COMMIT, staging, f'sanotts-{SANOTTS_COMMIT[:12]}')
+                     SANOTTS_COMMIT, staging, f'sanotts-{SANOTTS_COMMIT[:12]}',
+                     subdir='pypkg')
 
         build = staging / 'build'
         build.mkdir()
@@ -131,11 +153,15 @@ under GPL-3.0 section 6(d).
 |---|---|---|
 | espeak-ng | {ESPEAK_NG_COMMIT} (tag {ESPEAK_NG_VERSION}) | GPL-3.0-or-later |
 | phonemizer-fork | {PHONEMIZER_FORK_VERSION} (PyPI sdist) | GPL-3.0-or-later |
-| espeakng-loader | {ESPEAKNG_LOADER_VERSION} (PyPI sdist) | MIT shim over GPL binaries |
-| sanoTTS | {SANOTTS_COMMIT} (branch `master`) | MIT |
+| espeakng-loader | {ESPEAKNG_LOADER_COMMIT} (v{ESPEAKNG_LOADER_VERSION}) | MIT shim over GPL binaries |
+| sanoTTS | {SANOTTS_COMMIT} `pypkg/` (branch `master`) | MIT |
 | build/ | our spec, manifest, pinned requirements and CI workflow | GPL-3.0-or-later |
 
 ## Rebuilding
+
+espeakng-loader is included from git rather than PyPI because it publishes no
+sdist, and its `build.sh` / `hatch_build.py` are the scripts that control
+compilation of the libespeak-ng binary shipped in the add-on.
 
 libespeak-ng, as redistributed inside the binaries, is built by
 espeakng-loader with:
@@ -145,6 +171,11 @@ espeakng-loader with:
 The add-on bundle itself is produced by `build/release.yml`, which installs
 `build/requirements.lock` (hash-pinned) plus the vendored sanoTTS wheel, then
 runs `pyinstaller build/pyinstaller.spec`.
+
+Only sanoTTS's `pypkg/` subtree is included: that is the complete source of
+the wheel frozen into the add-on. The rest of its repository (research
+tooling, the browser/WASM demo, MCU ports) is neither built nor distributed
+here.
 
 Note that sanoTTS 0.7.0 is not on PyPI — PyPI's newest is 0.5.0, with 9 voices
 in 3 languages instead of 28 in 14. The wheel is built from the commit above.
