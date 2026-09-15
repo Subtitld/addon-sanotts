@@ -160,7 +160,9 @@ jobs:
         shell: bash
         env:
           SANOTTS_TEST_SYNTHESIS: '1'
-          SANOTTS_TEST_BINARY: release-staging/bin/sanotts-addon
+          # Absolute: Popen resolves a relative exe against the CURRENT cwd,
+          # not the cwd= it is handed, so a relative path here is a coin flip.
+          SANOTTS_TEST_BINARY: ${{ github.workspace }}/release-staging/bin/sanotts-addon
         run: |
           set -euo pipefail
           # A hello-only smoke test is worthless here. Missing espeak data
