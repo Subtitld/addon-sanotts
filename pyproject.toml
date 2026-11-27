@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "subtitld-addon-sanotts"
-version = "0.1.0"
+version = "26.11.1"
 description = "Subtitld add-on: ultra-light offline TTS via sanoTTS"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }

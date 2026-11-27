@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "id": "sanotts",
-  "version": "0.1.0",
+  "version": "26.11.1",
   "display_name": "sanoTTS (ultra-light offline)",
   "summary": "Offline neural text-to-speech at 294k-2.3M parameters. Pure numpy inference — no torch, no onnxruntime. Voices download on first use at 0.3-9 MB each; synthesis is sub-second on CPU.",
   "author": "Subtitld",
