@@ -9,3 +9,4 @@ venv/
 THIRD_PARTY_LICENSES/
 release-staging/
 .DS_Store
+release-staging-haiku/

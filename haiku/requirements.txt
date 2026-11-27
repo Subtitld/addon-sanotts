@@ -1,0 +1,26 @@
+# Pure-Python packages the Haiku zip carries in bin/lib (tools/build_haiku.py):
+# sanoTTS from vendor/wheels/ and what it and phonemizer-fork need. numpy,
+# regex, rpds-py and espeak-ng (in espeakng-loader) have native code and come
+# from the Haiku packages manifest.json lists instead. dlinfo is left out:
+# haiku/dlinfo.py stands in for it. Paths are relative to the repository root.
+vendor/wheels/sanotts-0.7.0-py3-none-any.whl
+phonemizer-fork==3.3.2
+attrs==26.1.0
+babel==2.19.0
+cloudpickle==3.1.3
+csvw==4.2.0
+isodate==0.7.2
+joblib==1.6.0
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+language-tags==1.3.2
+pyparsing==3.3.3
+python-dateutil==4.0.0
+rdflib==7.6.0
+referencing==0.37.0
+rfc3986==1.5.0
+segments==2.4.0
+termcolor==3.3.0
+typing_extensions==4.16.0
+tzdata==2026.6
+uritemplate==4.2.0
