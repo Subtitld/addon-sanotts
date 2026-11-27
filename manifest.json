@@ -12,7 +12,15 @@
   "startup_timeout_sec": 30,
   "platforms": [
     "linux",
-    "macos"
+    "macos",
+    "haiku"
+  ],
+  "haiku_packages": [
+    "python3.14",
+    "numpy_python3.14",
+    "regex_python3.14",
+    "rpds_py_python3.14",
+    "espeakng_loader_python3.14"
   ],
   "tasks": [
     "tts.synthesize"

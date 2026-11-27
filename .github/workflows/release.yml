@@ -205,6 +205,66 @@ jobs:
             ${{ env.ARCHIVE_NAME }}.sha256
           if-no-files-found: error
 
+  build-haiku:
+    name: Build haiku-x86_64
+    needs: test
+    runs-on: ubuntu-22.04
+    # Not frozen: on Haiku the add-on runs on HaikuPorts' Python, with numpy,
+    # regex, rpds-py and espeak-ng from the Haiku packages manifest.json lists
+    # (all but numpy are on hpkg.subtitld.org). The add-on and
+    # haiku/requirements.txt are pure Python, so the zip builds here; see
+    # tools/build_haiku.py. Its synthesis suite runs on Haiku, on the build VM,
+    # before a release.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build the Haiku zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(python tools/build_haiku.py)
+          echo "ARCHIVE_NAME=$(basename "$archive")" >> "$GITHUB_ENV"
+
+      - name: Assert the archive is complete
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, sys, zipfile
+          name = os.environ['ARCHIVE_NAME']
+          zf = zipfile.ZipFile(name)
+          names = set(zf.namelist())
+          manifest = json.loads(zf.read('manifest.json'))
+          problems = []
+          if not zf.getinfo(manifest['executable']).external_attr >> 16 & 0o111:
+              problems.append('launcher is not executable')
+          required = ['manifest.json', 'LICENSE', 'README.md', manifest['executable'], 'bin/boot.py',
+                      'bin/app/manifest.json', 'bin/app/sanotts_addon/__main__.py', 'bin/lib/dlinfo.py',
+                      'bin/lib/sanotts/__init__.py', 'bin/lib/phonemizer/__init__.py']
+          problems += [f'missing {r}' for r in required if r not in names]
+          problems += [f'carries {n}' for n in names if n.startswith('bin/lib/dlinfo/') or n.endswith('.so')]
+          if problems:
+              sys.exit('FATAL: ' + '; '.join(problems))
+          print(f'{name}: {len(names)} entries, all required files present')
+          PY
+
+      - name: Checksum
+        shell: bash
+        run: |
+          python -c "import hashlib,os;p=os.environ['ARCHIVE_NAME'];print(hashlib.sha256(open(p,'rb').read()).hexdigest())" > "${ARCHIVE_NAME}.sha256"
+          cat "${ARCHIVE_NAME}.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haiku-x86_64
+          path: |
+            ${{ env.ARCHIVE_NAME }}
+            ${{ env.ARCHIVE_NAME }}.sha256
+          if-no-files-found: error
+
   source:
     name: Corresponding Source (GPL §6d)
     needs: test
@@ -234,7 +294,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [build, source]
+    needs: [build, build-haiku, source]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     steps:
@@ -257,6 +317,10 @@ jobs:
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
+            The Haiku archive holds the add-on and its pure-Python dependencies: it runs on
+            HaikuPorts' Python 3.14, with numpy from HaikuPorts and regex, rpds-py and espeak-ng
+            1.52.0 from hpkg.subtitld.org, which Subtitld offers to install.
+
             ## Source for the GPL components
 
             This add-on is distributed under the GNU General Public License v3.0
